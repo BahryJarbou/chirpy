@@ -2,6 +2,9 @@ package auth
 
 import (
 	"testing"
+	"time"
+
+	"github.com/google/uuid"
 )
 
 func TestHashPassword(t *testing.T) {
@@ -63,6 +66,63 @@ func TestHashPassword(t *testing.T) {
 			}
 			if !tt.wantErr && match != tt.matchPassword {
 				t.Errorf("CheckPassword() expects %v, got %v", tt.matchPassword, match)
+			}
+		})
+	}
+}
+
+func TestValidateJWT(t *testing.T) {
+	secret1 := "secret1"
+	secret2 := "secret2"
+	userID1, _ := uuid.NewRandom()
+	userID2, _ := uuid.NewRandom()
+	token1, _ := MakeJWT(userID1, secret1, 15*time.Second)
+	token2, _ := MakeJWT(userID2, secret2, 1*time.Millisecond)
+	tests := []struct {
+		name        string
+		tokenString string
+		tokenSecret string
+		wantUserID  uuid.UUID
+		wantErr     bool
+	}{
+		{
+			name:        "valid token",
+			tokenString: token1,
+			tokenSecret: secret1,
+			wantUserID:  userID1,
+			wantErr:     false,
+		},
+		{
+			name:        "expired token",
+			tokenString: token2,
+			tokenSecret: secret2,
+			wantUserID:  userID2,
+			wantErr:     true,
+		},
+		{
+			name:        "Invalid token",
+			tokenString: "InvalidToken",
+			tokenSecret: secret1,
+			wantUserID:  userID1,
+			wantErr:     true,
+		},
+		{
+			name:        "Wrong secret",
+			tokenString: token1,
+			tokenSecret: secret2,
+			wantUserID:  userID1,
+			wantErr:     true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			userID, err := ValidateJWT(tt.tokenString, tt.tokenSecret)
+			if (err != nil) != tt.wantErr {
+				t.Errorf("ValidateJWT() error = %v, wantErr = %v", err, tt.wantErr)
+			}
+			if !tt.wantErr && userID != tt.wantUserID {
+				t.Errorf("ValidateJWT() expected %v, got = %v", tt.wantUserID, userID)
 			}
 		})
 	}
