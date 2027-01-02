@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"net/http"
 	"testing"
 	"time"
 
@@ -123,6 +124,54 @@ func TestValidateJWT(t *testing.T) {
 			}
 			if !tt.wantErr && userID != tt.wantUserID {
 				t.Errorf("ValidateJWT() expected %v, got = %v", tt.wantUserID, userID)
+			}
+		})
+	}
+}
+
+func TestGetBearerToken(t *testing.T) {
+	tests := []struct {
+		name      string
+		token     string
+		wantToken string
+		wantErr   bool
+	}{
+		{
+			name:      "Valid token",
+			token:     "Bearer validToken",
+			wantToken: "validToken",
+			wantErr:   false,
+		},
+		{
+			name:      "Invalid token",
+			token:     "Bearer invalid token",
+			wantToken: "",
+			wantErr:   true,
+		},
+		{
+			name:      "Empty token",
+			token:     "",
+			wantToken: "",
+			wantErr:   true,
+		},
+		{
+			name:      "First word not Bearer",
+			token:     "bearer Token",
+			wantToken: "",
+			wantErr:   true,
+		},
+	}
+
+	for _, tt := range tests {
+		headers := http.Header{}
+		headers.Add("Authorization", tt.token)
+		gotToken, err := GetBearerToken(headers)
+		t.Run(tt.name, func(t *testing.T) {
+			if (err != nil) != tt.wantErr {
+				t.Errorf("GetBearerToken() error = %v, wantErr = %v", err, tt.wantErr)
+			}
+			if !tt.wantErr && gotToken != tt.wantToken {
+				t.Errorf("GetBearerToken() expected %v, got %v", tt.wantToken, gotToken)
 			}
 		})
 	}
